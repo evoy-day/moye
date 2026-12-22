@@ -2,10 +2,10 @@
 name = "moye"
 version = "0.1.0"
 entrypoint = "lib.typ"
-authors = ["Evoy <https://evoy.day>"]
+authors = ["Evoy <https://github.com/evoy-day>"]
 license = "MIT"
 description = "Moye (墨页) — Unified CJK/bilingual Typst templates for study notes, exam cheatsheets, and Chinese/English academic papers, built for both humans and AI agents."
-homepage = "https://evoy.day"
+homepage = "https://github.com/evoy-day/moye"
 repository = "https://github.com/evoy-day/moye"
 keywords = [
   "chinese",

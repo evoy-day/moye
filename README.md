@@ -164,4 +164,4 @@ moye/
 
 ## License
 
-MIT © 2026 [Evoy (evoy-day)](https://evoy.day)
+MIT © 2026 [Evoy (evoy-day)](https://github.com/evoy-day)
