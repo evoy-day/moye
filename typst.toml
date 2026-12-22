@@ -1,0 +1,30 @@
+[package]
+name = "moye"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["Evoy <https://evoy.day>"]
+license = "MIT"
+description = "Moye (墨页) — Unified CJK/bilingual Typst templates for study notes, exam cheatsheets, and Chinese/English academic papers, built for both humans and AI agents."
+homepage = "https://evoy.day"
+repository = "https://github.com/evoy-day/moye"
+keywords = [
+  "chinese",
+  "cjk",
+  "study-notes",
+  "cheatsheet",
+  "academic",
+  "paper",
+  "report",
+  "ieee",
+  "ai-agent",
+]
+categories = ["paper", "report", "layout"]
+compiler = "0.15.0"
+exclude = [
+  "examples/*",
+  "samples/*",
+  "assets/*",
+  "prompts/*",
+  "scripts/*",
+  ".github/*",
+]
