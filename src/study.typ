@@ -74,7 +74,17 @@
           columns: (auto, 1fr),
           column-gutter: 7pt,
           align: (left + horizon, left + horizon),
-          pill(tag, fill: accent, fg: white, size: 7.8pt, weight: "bold", radius: 2.8pt, px: 5.5pt, py: 2.6pt),
+          pill(
+            tag,
+            fill: white,
+            fg: accent,
+            stroke: 0.6pt + border,
+            size: 7.8pt,
+            weight: "bold",
+            radius: 2.8pt,
+            px: 5.5pt,
+            py: 2.4pt,
+          ),
           text(
             size: 10pt,
             weight: "bold",
@@ -85,7 +95,17 @@
           ),
         )
       ] else if tag != "" [
-        #pill(tag, fill: accent, fg: white, size: 7.8pt, weight: "bold", radius: 2.8pt, px: 5.5pt, py: 2.6pt)
+        #pill(
+          tag,
+          fill: white,
+          fg: accent,
+          stroke: 0.6pt + border,
+          size: 7.8pt,
+          weight: "bold",
+          radius: 2.8pt,
+          px: 5.5pt,
+          py: 2.4pt,
+        )
       ] else [
         #text(size: 10pt, weight: "bold", fill: accent.darken(15%), title)
       ]
@@ -472,13 +492,14 @@
           align: (left + horizon, left + horizon),
           pill(
             counter(heading).display("01"),
-            fill: p.primary,
-            fg: white,
-            size: 9.8pt,
+            fill: p.soft,
+            fg: p.primary,
+            stroke: 0.65pt + p.soft-border,
+            size: 9.6pt,
             weight: "bold",
             radius: 3.5pt,
             px: 6.5pt,
-            py: 3.8pt,
+            py: 3.4pt,
           ),
           text(
             size: 14pt,

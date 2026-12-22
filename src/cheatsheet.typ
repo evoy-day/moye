@@ -32,24 +32,34 @@
   )
 }
 
-/// Column-spanning colored section header pill
+/// Column-spanning clean editorial section divider (zero heavy dark fill; crisp in print)
 #let section-bar(title, color: "slate") = {
   let c = cheatsheet-colors.at(color, default: cheatsheet-colors.slate)
-  v(0.55em, weak: true)
+  v(0.75em, weak: true)
   block(
     width: 100%,
     sticky: true,
-    fill: c.fg,
-    radius: 3pt,
-    inset: (x: 7.5pt, y: 4.5pt),
-    below: 0.42em,
-    text(
-      size: 8.6pt,
-      weight: "bold",
-      fill: white,
-      top-edge: "cap-height",
-      bottom-edge: "baseline",
-      title,
+    stroke: (bottom: 0.65pt + c.bd),
+    inset: (bottom: 3.8pt),
+    below: 0.55em,
+    grid(
+      columns: (auto, 1fr),
+      column-gutter: 5.5pt,
+      align: (left + horizon, left + horizon),
+      box(
+        width: 2.6pt,
+        height: 9pt,
+        radius: 1pt,
+        fill: c.fg,
+      ),
+      text(
+        size: 8.9pt,
+        weight: "bold",
+        fill: c.fg,
+        top-edge: "cap-height",
+        bottom-edge: "baseline",
+        title,
+      ),
     ),
   )
 }
@@ -266,32 +276,38 @@
 
   active-mode.update("cheatsheet")
 
-  // Compact full-width header strip on Page 1
+  // Clean editorial masthead on Page 1 (light ink-on-paper, zero heavy dark banner)
   block(
     width: 100%,
-    fill: c.fg,
-    radius: 4pt,
-    inset: (x: 11pt, y: 7.5pt),
-    below: 0.7em,
+    below: 0.8em,
   )[
     #grid(
       columns: (1fr, auto),
       column-gutter: 12pt,
-      align: (left + horizon, right + horizon),
+      align: (left + bottom, right + bottom),
       stack(
         dir: ttb,
-        spacing: 5pt,
-        text(size: 12.2pt, weight: "bold", fill: white, title),
+        spacing: 4pt,
+        text(size: 13.2pt, weight: "bold", fill: c.fg, title),
         ..if subtitle != none {
-          (text(size: 7.8pt, fill: white.transparentize(18%), subtitle),)
+          (text(size: 7.8pt, fill: muted, subtitle),)
         } else { () },
       ),
       {
         let meta = ()
         if course != none { meta.push(course) }
         if date != none { meta.push(date) }
-        text(size: 7.8pt, fill: white.transparentize(15%), meta.join("  |  "))
+        if meta.len() > 0 {
+          text(size: 7.6pt, fill: muted, meta.join("  |  "))
+        }
       },
+    )
+    #v(5pt)
+    #stack(
+      dir: ttb,
+      spacing: 1.8pt,
+      line(length: 100%, stroke: 1.35pt + c.fg),
+      line(length: 100%, stroke: 0.45pt + c.bd),
     )
   ]
 
