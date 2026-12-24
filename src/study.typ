@@ -6,6 +6,7 @@
   as-kai,
   as-mono,
   as-sans,
+  inline-code,
   font-math,
   font-sans,
   pill,
@@ -575,13 +576,11 @@
   show math.equation.where(block: true): set block(above: 0.95em, below: 0.95em)
 
   // Raw code (inline & block)
-  show raw.where(block: false): it => box(
-    fill: p.surface,
-    stroke: 0.45pt + p.rule.lighten(25%),
-    radius: 2.5pt,
-    inset: (x: 3.5pt, y: 0pt),
-    outset: (y: 2pt),
-    as-mono(text(size: 8.6pt, fill: p.primary, it)),
+  show raw.where(block: false): it => inline-code(
+    it,
+    fill: p.surface.darken(3%),
+    size: 8.6pt,
+    color: p.primary,
   )
   show raw.where(block: true): it => {
     let has-lang = it.lang != none and str(it.lang).trim() != ""

@@ -6,6 +6,7 @@
   as-hei,
   as-kai,
   as-mono,
+  inline-code,
   font-math,
   font-song,
   ink-paper as _ink,
@@ -220,12 +221,10 @@
   set enum(indent: 1.4em, body-indent: 0.55em, spacing: 0.58em)
 
   // Raw code styling
-  show raw.where(block: false): it => box(
+  show raw.where(block: false): it => inline-code(
+    it,
     fill: rgb("#F3F4F6"),
-    radius: 2pt,
-    inset: (x: 3pt, y: 0pt),
-    outset: (y: 1.5pt),
-    as-mono(text(size: 8.6pt, it)),
+    size: 8.6pt,
   )
   show raw.where(block: true): it => context {
     if _in-listing.get() {

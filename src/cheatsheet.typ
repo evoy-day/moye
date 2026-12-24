@@ -5,6 +5,7 @@
   active-mode,
   cheatsheet-colors,
   as-mono,
+  inline-code,
   font-math,
   font-sans,
   ink,
@@ -205,8 +206,8 @@
   set par(leading: 0.64em, spacing: 0.54em, justify: false)
   show list: set par(justify: false)
   show enum: set par(justify: false)
-  set list(indent: 0.55em, body-indent: 0.45em, spacing: 0.44em, marker: text(fill: c.fg, "•"))
-  set enum(indent: 0.55em, body-indent: 0.45em, spacing: 0.44em)
+  set list(indent: 0.55em, body-indent: 0.45em, spacing: 0.52em, marker: text(fill: c.fg, "•"))
+  set enum(indent: 0.55em, body-indent: 0.45em, spacing: 0.52em)
 
   // Compact headings mapped cleanly to section pills / subheaders
   set heading(numbering: none)
@@ -233,12 +234,11 @@
   show math.equation: set text(font: font-math)
   show math.equation.where(block: true): set block(above: 0.5em, below: 0.5em)
 
-  show raw.where(block: false): it => box(
+  show raw.where(block: false): it => inline-code(
+    it,
     fill: rgb("#F1F5F9"),
-    radius: 2pt,
-    inset: (x: 2.5pt, y: 0pt),
-    outset: (y: 1.5pt),
-    as-mono(text(size: 7.4pt, fill: c.fg, it)),
+    size: 7.4pt,
+    color: c.fg,
   )
   show raw.where(block: true): it => block(
     width: 100%,

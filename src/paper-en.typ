@@ -4,6 +4,7 @@
 #import "tokens.typ": (
   active-mode,
   as-mono,
+  inline-code,
   font-math,
   font-serif-en as _font-serif,
   ink-paper as _ink,
@@ -314,7 +315,7 @@
   set math.equation(numbering: "(1)")
   show math.equation.where(block: true): set block(above: 0.75em, below: 0.75em)
 
-  show raw.where(block: false): it => as-mono(text(size: 8.2pt, it))
+  show raw.where(block: false): it => inline-code(it, size: 8.2pt)
   show raw.where(block: true): it => block(
     width: 100%,
     breakable: true,

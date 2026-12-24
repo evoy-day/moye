@@ -30,6 +30,40 @@
   body
 }
 
+// Insert zero-width break opportunities inside long unspaced inline code identifiers
+// so narrow multi-column tables and cards wrap cleanly instead of overflowing columns.
+#let break-inline-code(s) = {
+  if s.len() <= 12 {
+    s
+  } else {
+    s.replace("_", "_\u{200B}")
+     .replace("/", "/\u{200B}")
+     .replace(".", ".\u{200B}")
+     .replace("-", "-\u{200B}")
+     .replace("::", "::\u{200B}")
+  }
+}
+
+#let inline-code(it, fill: none, size: 8.2pt, color: none) = {
+  let body = if color != none {
+    as-mono(text(size: size, fill: color, break-inline-code(it.text)))
+  } else {
+    as-mono(text(size: size, break-inline-code(it.text)))
+  }
+  if fill != none {
+    highlight(
+      fill: fill,
+      radius: 2pt,
+      extent: 1.8pt,
+      top-edge: "ascender",
+      bottom-edge: "descender",
+      body,
+    )
+  } else {
+    body
+  }
+}
+
 // Neutral editorial ink tokens
 #let ink = rgb("#1E293B")
 #let ink-paper = rgb("#111827")
