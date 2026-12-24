@@ -26,7 +26,7 @@
   body
 }
 #let as-mono(body) = {
-  set text(font: font-mono)
+  set text(font: font-mono, ligatures: false, features: (calt: 0, liga: 0, clig: 0))
   body
 }
 
