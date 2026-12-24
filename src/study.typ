@@ -583,25 +583,49 @@
     outset: (y: 2pt),
     as-mono(text(size: 8.6pt, fill: p.primary, it)),
   )
-  show raw.where(block: true): it => block(
-    width: 100%,
-    breakable: true,
-    fill: p.surface,
-    stroke: (left: 2.5pt + p.accent, rest: 0.55pt + p.rule.lighten(20%)),
-    radius: (right: 4pt, left: 1.5pt),
-    inset: (x: 11pt, y: 9pt),
-    above: 0.85em,
-    below: 0.95em,
-    {
-      if it.lang != none {
-        align(right, text(size: 7pt, weight: "medium", fill: p.muted, upper(it.lang)))
-        v(2pt)
-      }
-      set text(size: 8.5pt, fill: p.ink)
-      set par(leading: 0.7em, justify: false)
-      as-mono(it)
-    },
-  )
+  show raw.where(block: true): it => {
+    let has-lang = it.lang != none and str(it.lang).trim() != ""
+    let top-pad = if has-lang { 10pt } else { 8.5pt }
+    block(
+      width: 100%,
+      breakable: true,
+      clip: true,
+      fill: p.surface,
+      stroke: (left: 2.5pt + p.accent, rest: 0.55pt + p.rule.lighten(20%)),
+      radius: (right: 4pt, left: 1.5pt),
+      inset: (x: 11pt, top: top-pad, bottom: 8.5pt),
+      above: 0.85em,
+      below: 0.95em,
+      {
+        if has-lang {
+          place(
+            top + right,
+            dx: 11pt,
+            dy: -top-pad,
+            box(
+              fill: p.rule.lighten(58%),
+              stroke: (
+                left: 0.45pt + p.rule.lighten(22%),
+                bottom: 0.45pt + p.rule.lighten(22%),
+              ),
+              radius: (bottom-left: 3pt),
+              inset: (x: 4.5pt, y: 1.5pt),
+              text(
+                size: 5.8pt,
+                weight: "semibold",
+                tracking: 0.05em,
+                fill: p.muted,
+                upper(it.lang),
+              ),
+            ),
+          )
+        }
+        set text(size: 8.5pt, fill: p.ink)
+        set par(leading: 0.7em, justify: false)
+        as-mono(it)
+      },
+    )
+  }
 
   // Quote blocks rendered in warm KaiTi / LXGW WenKai
   show quote.where(block: true): it => block(
