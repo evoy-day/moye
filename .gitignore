@@ -3,3 +3,5 @@ Thumbs.db
 *.tmp
 *.log
 dist/
+__pycache__/
+*.py[cod]

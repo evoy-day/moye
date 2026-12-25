@@ -38,12 +38,20 @@ See [SANDBOX_GUIDE.md](./SANDBOX_GUIDE.md) for the complete component API.
 ## 3. Compile & Mandatory Visual QA Workflow
 
 1. Write the `.typ` source file.
-2. Compile cleanly:
+2. Compile cleanly (prefer `scripts/typst-check` when available in the repository; otherwise fall back to `typst compile`):
    ```bash
+   # Preferred: compile + page/fill/warning self-check
+   ./scripts/typst-check doc.typ doc.pdf
+
+   # Pass extra typst compile flags after `--`
+   ./scripts/typst-check doc.typ doc.pdf -- --package-path <dir-containing-local/moye/0.1.0>
+
+   # Fallback: plain typst compile
    typst compile doc.typ doc.pdf
    ```
-   *(If using an uninstalled checkout, pass `--package-path <dir-containing-local/moye/0.1.0>` or set `TYPST_PACKAGE_PATH`.)*
+   *(If using an uninstalled checkout, pass `--package-path <dir-containing-local/moye/0.1.0>` after `--` to `typst-check`, pass it directly to `typst compile`, or set `TYPST_PACKAGE_PATH`. Use `--json` for compact machine-readable output, or `./scripts/typst-check doc.pdf --json` to inspect an existing PDF.)*
 3. **Always visually inspect rendered pages before delivering the PDF**:
+   - Check the `typst-check` summary first: investigate any `warning:` lines or a sparse last page (`sparse_last_page: true` / `HINT: last page is sparse ...`) and tighten spacing or trim content before visual QA.
    - Render pages to PNG (`typst compile --format png --ppi 150 doc.typ page-{n}.png` or `pdftoppm -png -r 150 doc.pdf page`) and inspect at least pages 1–4 plus the final page with your vision tool.
    - Check specifically for:
      - Stacked fractions where inline slashes `\/` were intended (tables, FSMs, subscripts, units);

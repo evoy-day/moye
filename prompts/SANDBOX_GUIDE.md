@@ -138,4 +138,23 @@ Components:
 4. **Block math spacing**: put multi-line equations (`\`), `cases(...)`, and `mat(...)` on their own line with spaces (`$ ... $`).
 5. **`//` inside `#references(...)`**: pass quoted strings `"Author. Title[C]//Proc..."` rather than `[...]` so `//` is not treated as a comment.
 6. **Vector figures**: export Matplotlib/diagram figures as `.svg` or `220+ DPI` `.png` matching the template palette, placed with `#figure(image("fig.svg", width: 85%), caption: [...])`.
-7. **Always inspect rendered output**: compile with `typst compile doc.typ doc.pdf`, render preview images, and visually audit layout before delivery.
+7. **Always inspect rendered output**: compile with `typst compile doc.typ doc.pdf` (or `scripts/typst-check`, see §4), render preview images, and visually audit layout before delivery.
+
+---
+
+## 4. Compile & Self-Check Helper (`scripts/typst-check`)
+
+When working inside the Moye repository, `scripts/typst-check` wraps `typst compile` and reports page count, file size, compile warnings, and last-page fill/character count in one command. Extra `typst compile` flags must be placed after `--`:
+
+```bash
+./scripts/typst-check doc.typ doc.pdf
+./scripts/typst-check doc.typ doc.pdf --json
+./scripts/typst-check doc.typ doc.pdf -- --package-path /path/to/packages --font-path ./fonts --root .
+./scripts/typst-check existing.pdf --json   # inspect an existing PDF without compiling
+```
+
+- **Human-readable summary**: `OK: doc.pdf | pages=N | size=... KB | last_page_fill=...% (... chars) | warnings=N | ...ms`, followed by up to 5 `warning:` lines and any sparse-page `HINT:`.
+- **JSON schema**: `ok`, `pdf`, `pages`, `size_bytes`, `last_page_fill_pct`, `last_page_chars`, `sparse_last_page`, `warnings`, `elapsed_ms` (plus `error` on failure). `--json` may appear anywhere before `--`.
+- **Interpreting `sparse_last_page` / `HINT:`**: `true` (or `HINT: last page is sparse ...`) indicates a multi-page document whose last page has very little vertical content fill (<20%) or few characters (<120 when fill <45%); tighten spacing or trim content to avoid a trailing overflow page before visual QA.
+- **Optional dependencies**: stdlib-only by default; install `pip install pypdfium2 pillow` for `last_page_fill_pct`, or `pypdf` for the page/character-count fallback (without them the script still runs basic compile-only checks).
+- **Note**: `--` passthrough applies to `.typ` inputs only; passing extra compile args with a `.pdf` input fails with a clear error.

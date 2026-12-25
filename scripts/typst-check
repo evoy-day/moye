@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Fast Typst compile + PDF page/fill inspector.
+
+Usage: typst-check <input.typ> [output.pdf] [--json] [-- <typst-compile-args>...]
+       typst-check <input.pdf> [--json]
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+RENDER_SCALE = 0.5
+# 6% cleanly excludes running headers/footers (~4-5.5% from edges) while keeping body text
+# that starts at typical 2cm / 19.5mm (IEEE) top margins (7.1% / 6.6%).
+HEADER_FOOTER_BAND = 0.06
+WHITE_THRESHOLD = 245
+SPARSE_FILL_PCT = 20
+SPARSE_LOW_FILL_CHARS = 45
+SPARSE_CHARS = 120
+MAX_WARNINGS_SHOWN = 5
+COMPILE_TIMEOUT_SEC = 180
+USAGE = (
+    "Usage: typst-check <input.typ> [output.pdf] [--json] "
+    "[-- <typst-compile-args>...]"
+)
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text)
+
+
+def print_help() -> None:
+    print(USAGE)
+    print("       typst-check <input.pdf> [--json]")
+    print(
+        "Compile a Typst file (or inspect an existing PDF) and report page count, "
+        "size, last-page fill %, chars, and warnings."
+    )
+    print("  <input.typ>   Typst source file to compile")
+    print("  <input.pdf>   Existing PDF to inspect directly (skips typst compile)")
+    print("  [output.pdf]  Output PDF path (default: <input>.pdf in the same directory)")
+    print("  --json        Print compact JSON output (anywhere before --)")
+    print("  -- <args...>  Extra arguments forwarded to `typst compile` (for .typ inputs)")
+    print(
+        "Optional Python deps: pypdfium2 + pillow for last_page_fill_pct; "
+        "pypdf (or PyPDF2) fallback for page/char count."
+    )
+
+
+def parse_args(argv):
+    json_mode = False
+    positionals = []
+    extra_typst_args = []
+    for idx, arg in enumerate(argv):
+        if arg == "--":
+            extra_typst_args = list(argv[idx + 1 :])
+            break
+        if arg in ("-h", "--help"):
+            print_help()
+            sys.exit(0)
+        if arg == "--json":
+            json_mode = True
+        elif arg.startswith("-") and arg != "-":
+            print(f"Unknown option: {arg}\n{USAGE}", file=sys.stderr)
+            sys.exit(1)
+        else:
+            positionals.append(arg)
+
+    if not positionals or len(positionals) > 2:
+        print(USAGE, file=sys.stderr)
+        sys.exit(1)
+
+    src = positionals[0]
+    out_pdf = positionals[1] if len(positionals) == 2 else None
+    return src, out_pdf, json_mode, extra_typst_args
+
+
+def compute_fill_pct(pil_img) -> int:
+    """Vertical content span % excluding top/bottom header/footer bands."""
+    gray = pil_img.convert("L")
+    w, h = gray.size
+    if w <= 0 or h <= 0:
+        return 0
+    band = max(1, int(round(h * HEADER_FOOTER_BAND)))
+    y_start = band
+    y_end = h - band
+    if y_end <= y_start:
+        return 0
+    content = gray.crop((0, y_start, w, y_end))
+    mask = content.point(lambda p: 255 if p < WHITE_THRESHOLD else 0)
+    bbox = mask.getbbox()
+    if bbox is None:
+        return 0
+    _, upper, _, lower = bbox
+    content_h = y_end - y_start
+    return int(round(100.0 * (lower - upper) / content_h))
+
+
+def inspect_with_pdfium(pdf_path: str):
+    try:
+        import pypdfium2 as pdfium
+    except Exception:
+        return None
+
+    doc = None
+    try:
+        doc = pdfium.PdfDocument(pdf_path)
+        pages = len(doc)
+        if pages <= 0:
+            return {"pages": 0, "last_page_fill_pct": 0, "last_page_chars": 0}
+
+        page = doc[pages - 1]
+        last_chars = 0
+        fill_pct = None
+        try:
+            try:
+                textpage = page.get_textpage()
+                try:
+                    raw_text = textpage.get_text_range()
+                finally:
+                    textpage.close()
+                last_chars = len(" ".join(raw_text.split()))
+            except Exception:
+                last_chars = 0
+
+            try:
+                bmp = page.render(scale=RENDER_SCALE)
+                try:
+                    pil_img = bmp.to_pil()
+                finally:
+                    bmp.close()
+                fill_pct = compute_fill_pct(pil_img)
+            except Exception:
+                fill_pct = None
+        finally:
+            page.close()
+
+        return {
+            "pages": pages,
+            "last_page_fill_pct": fill_pct,
+            "last_page_chars": last_chars,
+        }
+    except Exception:
+        return None
+    finally:
+        if doc is not None:
+            try:
+                doc.close()
+            except Exception:
+                pass
+
+
+def inspect_with_pypdf(pdf_path: str):
+    PdfReader = None
+    for mod_name in ("pypdf", "PyPDF2"):
+        try:
+            mod = __import__(mod_name, fromlist=["PdfReader"])
+            PdfReader = mod.PdfReader
+            break
+        except Exception:
+            continue
+    if PdfReader is None:
+        return None
+
+    try:
+        reader = PdfReader(pdf_path)
+        pages = len(reader.pages)
+        last_chars = 0
+        if pages > 0:
+            try:
+                raw_text = reader.pages[-1].extract_text() or ""
+                last_chars = len(" ".join(raw_text.split()))
+            except Exception:
+                last_chars = 0
+        return {
+            "pages": pages,
+            "last_page_fill_pct": None,
+            "last_page_chars": last_chars,
+        }
+    except Exception:
+        return None
+
+
+def inspect_pdf(pdf_path: str):
+    info = inspect_with_pdfium(pdf_path)
+    if info is None:
+        info = inspect_with_pypdf(pdf_path)
+    if info is None:
+        info = {"pages": None, "last_page_fill_pct": None, "last_page_chars": 0}
+    return info
+
+
+def is_sparse_last_page(pages, fill_pct, chars) -> bool:
+    if pages is None or pages <= 1:
+        return False
+    if fill_pct is not None:
+        return fill_pct < SPARSE_FILL_PCT or (
+            fill_pct < SPARSE_LOW_FILL_CHARS and chars < SPARSE_CHARS
+        )
+    return chars < SPARSE_CHARS
+
+
+def emit_json(payload: dict) -> None:
+    print(json.dumps(payload, separators=(",", ":"), ensure_ascii=False))
+
+
+def fail(msg: str, pdf_path: str, elapsed_ms: int, json_mode: bool, code: int) -> None:
+    print(msg, file=sys.stderr)
+    if json_mode:
+        emit_json(
+            {
+                "ok": False,
+                "pdf": pdf_path,
+                "pages": None,
+                "size_bytes": 0,
+                "last_page_fill_pct": None,
+                "last_page_chars": 0,
+                "sparse_last_page": False,
+                "warnings": 0,
+                "elapsed_ms": elapsed_ms,
+                "error": msg,
+            }
+        )
+    sys.exit(code)
+
+
+def main() -> None:
+    t0 = time.perf_counter()
+    src, out_arg, json_mode, extra_typst_args = parse_args(sys.argv[1:])
+
+    if not os.path.isfile(src):
+        elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+        fail(f"Input file not found: {src}", os.path.abspath(src), elapsed_ms, json_mode, 1)
+
+    src_ext = os.path.splitext(src)[1].lower()
+    warning_lines = []
+
+    if src_ext == ".pdf":
+        if extra_typst_args:
+            elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+            fail(
+                "Extra typst compile arguments after '--' cannot be used with a .pdf input",
+                os.path.abspath(src),
+                elapsed_ms,
+                json_mode,
+                1,
+            )
+        pdf_path = os.path.abspath(src)
+    else:
+        stem = os.path.splitext(src)[0]
+        out_pdf = out_arg if out_arg else (stem + ".pdf")
+        pdf_path = os.path.abspath(out_pdf)
+        out_dir = os.path.dirname(pdf_path)
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+
+        typst_bin = shutil.which("typst") or "typst"
+        cmd = [typst_bin, "compile", *extra_typst_args, src, out_pdf]
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True, timeout=COMPILE_TIMEOUT_SEC, check=False
+            )
+        except FileNotFoundError:
+            elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+            fail("typst executable not found in PATH", pdf_path, elapsed_ms, json_mode, 127)
+        except subprocess.TimeoutExpired:
+            elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+            fail(
+                f"typst compile timed out after {COMPILE_TIMEOUT_SEC}s",
+                pdf_path,
+                elapsed_ms,
+                json_mode,
+                124,
+            )
+
+        clean_stderr = strip_ansi(proc.stderr or "")
+        clean_stdout = strip_ansi(proc.stdout or "")
+
+        if proc.returncode != 0:
+            elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+            err_text = (
+                clean_stderr.strip()
+                or clean_stdout.strip()
+                or f"typst compile failed (exit code {proc.returncode})"
+            )
+            fail(err_text, pdf_path, elapsed_ms, json_mode, proc.returncode)
+
+        if not os.path.isfile(pdf_path):
+            elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+            fail(
+                f"typst compile succeeded but output PDF not found: {pdf_path}",
+                pdf_path,
+                elapsed_ms,
+                json_mode,
+                1,
+            )
+
+        for line in clean_stderr.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("warning:"):
+                warning_lines.append(stripped)
+
+    try:
+        size_bytes = os.path.getsize(pdf_path)
+    except OSError:
+        size_bytes = 0
+
+    info = inspect_pdf(pdf_path)
+    pages = info.get("pages")
+    fill_pct = info.get("last_page_fill_pct")
+    last_chars = info.get("last_page_chars", 0)
+    warnings = len(warning_lines)
+    sparse = is_sparse_last_page(pages, fill_pct, last_chars)
+    elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+
+    if json_mode:
+        emit_json(
+            {
+                "ok": True,
+                "pdf": pdf_path,
+                "pages": pages,
+                "size_bytes": size_bytes,
+                "last_page_fill_pct": fill_pct,
+                "last_page_chars": last_chars,
+                "sparse_last_page": sparse,
+                "warnings": warnings,
+                "elapsed_ms": elapsed_ms,
+            }
+        )
+        return
+
+    pages_str = str(pages) if pages is not None else "?"
+    fill_str = f"{fill_pct}%" if fill_pct is not None else "?"
+    size_kb = size_bytes / 1024.0
+    print(
+        f"OK: {os.path.basename(pdf_path)} | pages={pages_str} | size={size_kb:.1f} KB | "
+        f"last_page_fill={fill_str} ({last_chars} chars) | warnings={warnings} | {elapsed_ms}ms"
+    )
+    for warning in warning_lines[:MAX_WARNINGS_SHOWN]:
+        print(warning)
+    if warnings > MAX_WARNINGS_SHOWN:
+        print(f"warning: ... (+{warnings - MAX_WARNINGS_SHOWN} more)")
+    if sparse:
+        if fill_pct is not None:
+            print(
+                f"HINT: last page is sparse (~{fill_pct}% filled, {last_chars} chars); "
+                "tighten spacing or trim content to avoid trailing overflow"
+            )
+        else:
+            print(
+                f"HINT: last page is sparse ({last_chars} chars); "
+                "tighten spacing or trim content to avoid trailing overflow"
+            )
+
+
+if __name__ == "__main__":
+    main()

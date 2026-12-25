@@ -107,11 +107,36 @@ Copy-Item src -Destination $dst -Recurse -Force
 ]
 ```
 
-编译：
+编译与自检：
 
 ```bash
+# 标准编译
 typst compile my_notes.typ my_notes.pdf
+
+# 或使用仓库自带体检脚本（编译 + 页数/体积/末页留白/警告检查）
+./scripts/typst-check my_notes.typ my_notes.pdf
 ```
+
+### 4. 编译与排版自检（`scripts/typst-check`）
+
+`scripts/typst-check` 封装 `typst compile` 并对生成的 PDF 做快速体检（页数、文件体积、编译警告、末页填充率与字符数），帮助提前发现末页孤行或大面积留白：
+
+```bash
+# 默认输出到同目录 <input>.pdf
+./scripts/typst-check my_notes.typ
+
+# 指定输出路径并输出紧凑 JSON（便于 Agent / CI 解析）
+./scripts/typst-check my_notes.typ my_notes.pdf --json
+
+# 通过 `--` 将任意参数原样透传给 `typst compile`（如自定义包路径或字体目录）
+./scripts/typst-check my_notes.typ out.pdf -- --package-path /path/to/packages --font-path ./fonts
+
+# 直接体检已有 PDF（跳过编译）
+./scripts/typst-check my_notes.pdf --json
+```
+
+- 核心仅依赖 Python 3.9+ 标准库，可离线运行；如需末页填充率 `last_page_fill_pct` 检测，可选安装 `pip install pypdfium2 pillow`（未安装时会自动回退到 `pypdf` / `PyPDF2` 统计页数与字符数，或仅完成编译检查）。
+- 多页文档末页内容过少时会输出 `HINT:` 提示（JSON 中对应 `sparse_last_page: true`）；编译警告超过 5 条时只展示前 5 条并汇总剩余数量。
 
 ---
 
@@ -156,7 +181,11 @@ moye/
 ├── samples/                     # 5 份实编成品 PDF
 ├── assets/                      # README 首页预览 PNG
 ├── prompts/                     # Agent Skill、系统提示词与完整组件文档
-├── scripts/                     # 本地一键安装与全量示例编译脚本
+├── scripts/
+│   ├── install-local.sh         # 安装 @local/moye 到本地包目录
+│   ├── compile-examples.sh      # 一键编译全部示例与首页预览
+│   ├── typst-check              # 编译 + PDF 页数/末页留白/警告自检（支持 --json 与 -- 透传）
+│   └── test_typst_check.py      # typst-check 的标准库单元测试
 └── LICENSE                      # MIT License
 ```
 
